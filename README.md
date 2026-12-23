@@ -5,23 +5,21 @@
 [![codecov](https://codecov.io/gh/arriba-tools/gh-roam/graph/badge.svg)](https://codecov.io/gh/arriba-tools/gh-roam)
 
 A GitHub CLI extension that roams config files between machines through a gist, such as
-`.vscode/settings.json`, `.claude/CLAUDE.md` or a dotfile in your home folder. Each project gets
-one gist that holds the files plus a manifest listing them.
+`.vscode/settings.json`, `.claude/CLAUDE.md`, or a dotfile in your home folder.
 
-## Contents
+```
+gh roam add --private .vscode/settings.json    # first machine: track a file and push it
+gh roam                                        # every other machine: pull it, and push your changes
+```
 
 - [Install](#install)
-- [Usage](#usage)
-- [First machine](#first-machine)
-- [Every other machine](#every-other-machine)
+- [Commands](#commands): [sync](#sync), [pull](#pull), [status](#status), [add](#add),
+  [remove](#remove), [restore](#restore), [cleanup](#cleanup), [open](#open), [delete](#delete)
+- [Options for every command](#options-for-every-command)
 - [Which side wins](#which-side-wins)
-- [Platform-specific files](#platform-specific-files)
-- [Options](#options)
-- [Safety](#safety)
 - [Gist layout](#gist-layout)
 - [Authentication](#authentication)
 - [Development](#development)
-- [License](#license)
 
 ## Install
 
@@ -31,88 +29,128 @@ gh extension install arriba-tools/gh-roam
 
 Upgrade with `gh extension upgrade roam`.
 
-## Usage
+## Commands
 
-| Command | Description |
-|---------|-------------|
-| `roam [sync] [files]` | Push or pull each tracked file, whichever side is newer (default) |
-| `roam pull [files]` | Pull each tracked file the gist has newer, without pushing anything |
-| `roam status [files]` | Show what sync would push or pull, without changing anything |
-| `roam add [--platform] <files>` | Track files and push them, creating the gist on first use |
-| `roam remove [--platform] <files>` | Stop tracking files and delete them from the gist |
-| `roam restore [files]` | Overwrite local files with the gist versions |
-| `roam cleanup` | Delete gist files the manifest no longer lists |
-| `roam open` | Open the project's gist in a web browser |
-| `roam delete` | Delete the project's gist, after confirming |
+| Command | Does |
+|---------|------|
+| [`sync`](#sync) | Pushes or pulls each file, whichever side is newer. Runs when no command is given |
+| [`pull`](#pull) | Pulls what the gist has newer, and pushes nothing |
+| [`status`](#status) | Shows what `sync` would do, and changes nothing |
+| [`add`](#add) | Tracks files and pushes them |
+| [`remove`](#remove) | Stops tracking files, and deletes them from the gist |
+| [`restore`](#restore) | Overwrites your files with the gist's |
+| [`cleanup`](#cleanup) | Deletes files from the gist that are no longer tracked |
+| [`open`](#open) | Opens the gist in a browser |
+| [`delete`](#delete) | Deletes the gist |
 
-## First machine
+Run them from anywhere inside a project. Each project has one gist, which holds its files and a
+manifest that lists them. Where a command takes `FILES`, it covers every tracked file without them.
 
-Track the files from anywhere inside the project:
-
-```
-gh roam add --private .vscode/settings.json .claude/CLAUDE.md
-```
-
-This creates the gist and pushes the files. Gists are public unless you pass `--private`, and the
-flag only matters here, when the gist is created.
-
-## Every other machine
-
-Run `roam` with no arguments inside the same project:
+### sync
 
 ```
-gh roam
+gh roam [sync] [FILES]...
 ```
 
-It reads the manifest from the gist, pulls every tracked file, and pushes any you changed locally.
-Run it again whenever you edit a tracked file. To track another file later, run `roam add` again
-from any machine.
+- Compares each file with the gist, and [the newer side wins](#which-side-wins).
+- Run it again whenever you edit a tracked file.
+- Before pushing, it scans files for secrets such as API keys, tokens, and passwords, and stops if it
+  finds any.
 
-A machine that should only receive changes runs `gh roam pull` instead. It never writes to the
-gist, and its own newer files stay as they are.
+### pull
 
-## Which side wins
+```
+gh roam pull [FILES]...
+```
 
-Sync works per file and never merges. It compares each file's local modification time with the time
-the manifest recorded for it.
+For a machine that should only receive changes. It never writes to the gist, and its own newer files
+stay as they are.
 
-| Local file | Sync | Pull |
-|------------|------|------|
-| Newer than the manifest | Pushes it to the gist | Keeps it, unpushed |
-| Older than the manifest | Pulls the gist version | Pulls the gist version |
-| Missing | Pulls the gist version | Pulls the gist version |
-| Within a second of the manifest | Leaves it alone | Leaves it alone |
+### status
 
-Edit a file on one machine at a time, since the newer copy overwrites the other. Run `roam status`
-first to see what would happen, or `roam restore` to take the gist version regardless.
+```
+gh roam status [FILES]...
+```
 
-## Platform-specific files
+### add
 
-Add a file with `--platform` when it only applies to the current OS, such as a toolchain path:
+```
+gh roam add <FILES>... [OPTIONS]
+```
+
+| Option | Does |
+|--------|------|
+| `--private` | Creates the gist as secret. It is public otherwise |
+| `--platform` | Keeps a copy of these files for each system: `macos`, `linux`, or `windows` |
+
+- The first `add` in a project creates the gist, so `--private` only matters then.
+- Use `--platform` for a file that differs by system, such as one with toolchain paths. Run the same
+  command on each system, and `sync` touches only the copy for the one it runs on.
 
 ```
 gh roam add --platform .vscode/cmake-variants.yaml
 ```
 
-Run the same command on each OS and each keeps its own copy of that path in the gist. Sync only
-touches the copy for the OS it runs on, `macos`, `linux`, or `windows`.
+### remove
 
-## Options
+```
+gh roam remove <FILES>... [--platform]
+```
 
-| Option | Description |
-|--------|-------------|
-| `--name <NAME>` | Gist name prefix (default: basename of the project root) |
-| `--root <DIR>` | Directory that file paths are relative to (default: git root, or the current directory) |
-| `--private` | Create the gist as secret instead of public |
-| `-y`, `--yes` | Skip confirmation prompts |
-| `-h`, `--help` | Print help for any command |
-| `-V`, `--version` | Print version information |
+| Option | Does |
+|--------|------|
+| `--platform` | Removes only the copy for this system |
 
-## Safety
+### restore
 
-- Before pushing, `roam` scans files for potential secrets such as API keys, tokens, and passwords,
-  and aborts if it finds any.
-- `roam delete` asks for confirmation, or takes `--yes`.
+```
+gh roam restore [FILES]...
+```
+
+Takes the gist's version even when your file is newer.
+
+### cleanup
+
+```
+gh roam cleanup
+```
+
+### open
+
+```
+gh roam open
+```
+
+### delete
+
+```
+gh roam delete
+```
+
+Asks first. `--yes` answers for you.
+
+## Options for every command
+
+| Option | Does |
+|--------|------|
+| `--name <NAME>` | The gist's name prefix, the project folder's name by default |
+| `--root <DIR>` | The folder that file paths start from: the git root, or the current folder |
+| `-y`, `--yes` | Skips confirmation prompts |
+
+## Which side wins
+
+Each file is taken whole from one side, and never merged. Its local modification time is compared with
+the time in the manifest:
+
+| Local file | `sync` | `pull` |
+|------------|--------|--------|
+| Newer than the manifest | Pushes it | Keeps it, unpushed |
+| Older than the manifest | Pulls the gist's | Pulls the gist's |
+| Missing | Pulls the gist's | Pulls the gist's |
+| Within a second of the manifest | Leaves it alone | Leaves it alone |
+
+Edit a file on one machine at a time, since the newer copy overwrites the other. `gh roam status` shows
+what would happen.
 
 ## Gist layout
 
