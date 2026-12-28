@@ -129,7 +129,7 @@ mod tests {
 
         run(&client(&server), args(&root, None)).unwrap();
         let pulled = std::fs::read_to_string(root.0.join("a.txt")).unwrap();
-        assert_eq!(pulled, "from gist\n");
+        assert_eq!(pulled, "from gist");
     }
 
     #[test]

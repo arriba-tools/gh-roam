@@ -346,8 +346,7 @@ fn pull_files(
             fs::create_dir_all(parent)
                 .with_context(|| format!("Failed to create directory for {}", entry.path))?;
         }
-        fs::write(&target, format!("{content}\n"))
-            .with_context(|| format!("Failed to write {}", entry.path))?;
+        fs::write(&target, content).with_context(|| format!("Failed to write {}", entry.path))?;
         set_local_mtime(&target, entry.updated_at)?;
         println!("  pulled {} -> {}", entry.gist, entry.path);
     }
@@ -514,8 +513,7 @@ pub fn do_restore(
             fs::create_dir_all(parent)
                 .with_context(|| format!("Failed to create directory for {}", entry.path))?;
         }
-        fs::write(&target, format!("{content}\n"))
-            .with_context(|| format!("Failed to write {}", entry.path))?;
+        fs::write(&target, content).with_context(|| format!("Failed to write {}", entry.path))?;
         set_local_mtime(&target, entry.updated_at)?;
         println!("  restored {} -> {}", entry.gist, entry.path);
         restored += 1;
@@ -970,9 +968,9 @@ mod tests {
         patch.assert();
 
         // Pulled files get the gist content and the manifest's timestamp.
-        assert_eq!(root.read("pull.txt").as_deref(), Some("remote pull\n"));
+        assert_eq!(root.read("pull.txt").as_deref(), Some("remote pull"));
         assert_eq!(root.mtime("pull.txt"), Some(ts(0)));
-        assert_eq!(root.read(".vscode/settings.json").as_deref(), Some("{}\n"));
+        assert_eq!(root.read(".vscode/settings.json").as_deref(), Some("{}"));
         assert_eq!(root.mtime(".vscode/settings.json"), Some(ts(0)));
         // In-sync and other-platform files are untouched.
         assert_eq!(root.read("same.txt").as_deref(), Some("local same"));
@@ -1021,7 +1019,7 @@ mod tests {
                 &entries,
                 &[
                     ("proj_push.txt", "remote push"),
-                    ("proj_pull.txt", "remote pull"),
+                    ("proj_pull.txt", "remote pull\n"),
                     ("proj_missing.txt", "remote missing"),
                 ],
             ),
@@ -1034,10 +1032,7 @@ mod tests {
 
         assert_eq!(root.read("pull.txt").as_deref(), Some("remote pull\n"));
         assert_eq!(root.mtime("pull.txt"), Some(ts(0)));
-        assert_eq!(
-            root.read("missing.txt").as_deref(),
-            Some("remote missing\n")
-        );
+        assert_eq!(root.read("missing.txt").as_deref(), Some("remote missing"));
         // A file newer locally keeps its content and time.
         assert_eq!(root.read("push.txt").as_deref(), Some("local push"));
         assert_eq!(root.mtime("push.txt"), Some(ts(100)));
@@ -1195,7 +1190,7 @@ mod tests {
                 &c,
                 &entries,
                 &[
-                    ("proj_newer.txt", "remote newer"),
+                    ("proj_newer.txt", "remote newer\n"),
                     ("proj_same.txt", "remote same"),
                     ("proj_dir_missing.txt", "remote missing"),
                     ("proj_other[plan9-test].txt", "other"),
@@ -1211,7 +1206,7 @@ mod tests {
         assert_eq!(root.mtime("newer.txt"), Some(ts(0)));
         assert_eq!(
             root.read("dir/missing.txt").as_deref(),
-            Some("remote missing\n")
+            Some("remote missing")
         );
         assert_eq!(root.read("same.txt").as_deref(), Some("local same"));
         assert_eq!(root.read("nogist.txt"), None);
@@ -1233,7 +1228,7 @@ mod tests {
 
         do_restore(&gists, &c, &["./b".into()], Some("g1")).unwrap();
         assert_eq!(root.read("a"), None);
-        assert_eq!(root.read("b").as_deref(), Some("B\n"));
+        assert_eq!(root.read("b").as_deref(), Some("B"));
 
         let err = do_restore(&gists, &c, &[], None).unwrap_err();
         assert_eq!(err.to_string(), "No gist found for this project");
